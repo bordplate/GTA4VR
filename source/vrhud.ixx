@@ -18,6 +18,7 @@ import d3dx9_43;
 import natives;
 import settings;
 import vrconfig;
+import widescreenfix;
 
 export namespace VRHud
 {
@@ -789,7 +790,7 @@ void VRHud::Reset()
 
 bool VRHud::WantsScreen(bool loading)
 {
-    return screens && (loading || (CTimer::ms_bUserPause && *CTimer::ms_bUserPause) ||
+    return screens && (loading || IsInGameBrowserVisible() || (CTimer::ms_bUserPause && *CTimer::ms_bUserPause) ||
         (CTimer::ms_bScriptPause && *CTimer::ms_bScriptPause));
 }
 
@@ -813,7 +814,7 @@ bool VRHud::PublishScreen(IDirect3DDevice9* device,bool loading)
     device->ColorFill(screenSurface.Get(),&colorRect,D3DCOLOR_ARGB(255,64,220,255));
     if(FAILED(device->StretchRect(source.Get(),nullptr,screenSurface.Get(),&imageRect,D3DTEXF_NONE))) {VRDiagnostics::Increment(failures);return true;}
     OpenXRVR::PanelPointer pointer{};
-    if(OpenXRVR::GetPanelPointer(pointer) && pointer.active && pointer.hit)
+    if(!IsInGameBrowserVisible() && OpenXRVR::GetPanelPointer(pointer) && pointer.active && pointer.hit)
     {
         const LONG x=static_cast<LONG>(pointer.u*(screenWidth-1)),y=4+static_cast<LONG>(pointer.v*(screenHeight-1));
         RECT cursor{std::max(0L,x-5),std::max(4L,y-5),std::min(static_cast<LONG>(screenWidth),x+6),std::min(static_cast<LONG>(screenHeight+4),y+6)};

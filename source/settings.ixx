@@ -1176,13 +1176,14 @@ private:
     static inline uint64_t vrMouseSample=0;
     static inline unsigned vrMouseCurrent=0,vrMousePrevious=0;
     static inline bool vrMouseOwned=false,vrMouseHit=false;
-    static void ApplyVRMenuPointer()
+    static void ApplyVRMenuPointer(bool computer=false)
     {
         if(!vrMenuPointer || !mousePosition || !mouseScale) return;
         float u=0,v=0;bool select=false,back=false,waypoint=false;uint64_t stamp=0;
         const bool valid=vrMenuPointer(u,v,select,back,waypoint,stamp);
         vrMouseHit=valid && u>=0 && v>=0;
-        waypoint &= currentScreen && *currentScreen==3 && u>=0 && v>=0;
+        waypoint &= !computer && currentScreen && *currentScreen==3 && u>=0 && v>=0;
+        if(computer)back=false;
         if(!valid && !vrMouseOwned)return;
         if(stamp!=vrMouseSample || !valid)
         {
@@ -2822,6 +2823,7 @@ public:
     // A custom screen is shown in place of the Display screen
     static void SetVRMenuPointerProvider(std::function<bool(float&,float&,bool&,bool&,bool&,uint64_t&)> provider)
     { vrMenuPointer=std::move(provider); }
+    static void ApplyVRComputerPointer() { ApplyVRMenuPointer(true); }
     static bool IsCustomScreenActive() { return activePage != -1; }
     // The tab the shown custom screen belongs to, -1 for none
     static int32_t CustomScreenRoot() { return activePage != -1 ? GetRootScreen(activePage) : -1; }

@@ -91,6 +91,8 @@ public:
     static inline injector::hook_back<void(__cdecl*)(float*, float*)> hbGetMousePosition;
     static void __cdecl GetMousePosition(float* x, float* y)
     {
+        if (IsWebPageShown())
+            CSettings::ApplyVRComputerPointer();
         hbGetMousePosition.fun(x, y);
         if (auto scale = WebFrameScale(); scale != 1.0f)
             *x = std::clamp(0.5f + (*x - 0.5f) / scale, 0.0f, 1.0f);
@@ -376,3 +378,8 @@ public:
         };
     }
 } WidescreenFix;
+
+export bool IsInGameBrowserVisible()
+{
+    return WidescreenFix::IsWebPageShown();
+}

@@ -36,6 +36,7 @@ import comvars;
 import settings;
 import graphicsapi;
 import vrconfig;
+import widescreenfix;
 
 export namespace OpenXRVR
 {
@@ -236,6 +237,7 @@ namespace
     std::string runtimeName,runtimeVersion,lastFailure;
     std::vector<std::string> bindingWarnings;
     unsigned suggestedProfiles=0;
+    bool frameControllerExtension=false;
     std::string controllerProfiles[2];
     bool pendingRecreate = false;
     bool permanentFailure = false;
@@ -610,8 +612,9 @@ namespace
         CIniReader bindingIni("");
         const auto bindingFolder=bindingIni.GetIniPath().parent_path()/"VRBindings";
         for(const auto profile:{VRControllerBindings::Profile::Vive,VRControllerBindings::Profile::Touch,
-            VRControllerBindings::Profile::Index,VRControllerBindings::Profile::Motion})
+            VRControllerBindings::Profile::Index,VRControllerBindings::Profile::Motion,VRControllerBindings::Profile::Frame})
         {
+            if(profile==VRControllerBindings::Profile::Frame && !frameControllerExtension)continue;
             const auto fileName=VRControllerBindings::FileName(profile);
             auto config=VRBindingConfig::File::Load(bindingFolder/fileName);
             std::vector<XrActionSuggestedBinding> bindings,builtIn;
@@ -682,7 +685,7 @@ namespace
         }
         if(inputReady && sessionState==XR_SESSION_STATE_FOCUSED)
         {
-            const bool menu=CMenuManager::m_MenuActive && *CMenuManager::m_MenuActive;
+            const bool menu=(CMenuManager::m_MenuActive && *CMenuManager::m_MenuActive) || IsInGameBrowserVisible();
             const bool phone=!menu && CPhoneMgr::bDisplayMobile && *CPhoneMgr::bDisplayMobile;
             const bool scripted=!menu && !phone && scriptMenuInput.load();
             XrActiveActionSet active[]{{inputActions,XR_NULL_PATH},{systemActions,XR_NULL_PATH},
@@ -733,7 +736,12 @@ namespace
                 if(sample.driving)
                 {
                     sample.fire=getFloat(Action::DriveFire,&sample.fireActive);
-                    sample.weaponBrake=getBool(Action::DriveArmedBrake) ? 1.f:0.f;
+                    bool armedBrakeBound=false;
+                    const bool armedBrake=getBool(Action::DriveArmedBrake,&armedBrakeBound);
+                    if(armedBrakeBound)
+                        sample.weaponBrake=armedBrake ? 1.f:0.f;
+                    else if(controllerProfiles[0]==VRControllerBindings::FramePath)
+                        sample.weaponBrake=sample.brake;
                     const auto direction=getVector(Action::DriveDirection);
                     sample.cycleDirection=direction[0];sample.cycle=getBool(Action::DriveCycle);
                     sample.nextWeapon=getBool(Action::DriveNext);sample.previousWeapon=getBool(Action::DrivePrevious);
@@ -742,10 +750,12 @@ namespace
                     // Default side clicks select; the centre remains handbrake.
                     sample.handbrake &= !sample.cycle || std::hypot(direction[0],direction[1])<.35f;
                 }
+                const bool framePhoneControls=controllerProfiles[0]==VRControllerBindings::FramePath &&
+                    controllerProfiles[1]==VRControllerBindings::FramePath;
                 bool turnActive=false,turnEnableActive=false;
                 const auto turn=getVector(sample.driving ? Action::DriveTurn:Action::Turn,&turnActive);
                 const bool turnEnabled=getBool(sample.driving ? Action::DriveTurnEnable:Action::TurnEnable,&turnEnableActive) || !turnEnableActive;
-                sample.turnActive=turnActive && !menu && !phone && !scripted && !sample.cycle;
+                sample.turnActive=turnActive && !menu && (!phone || framePhoneControls) && !scripted && !sample.cycle;
                 if(sample.turnActive && turnEnabled) {sample.turn[0]=turn[0];sample.turn[1]=turn[1];}
                 sample.pause=getBool(Action::Pause);sample.back=getBool(Action::Back);
                 sample.contextInteract=!menu && !phone && getBool(sample.driving ? Action::DriveContextInteract : Action::ContextInteract);
@@ -785,7 +795,13 @@ namespace
                     sample.phoneLeft=getBool(Action::PhoneLeft);sample.phoneRight=getBool(Action::PhoneRight);
                     sample.phoneAccept=getBool(Action::PhoneAccept);
                     sample.jump=sample.cycle=sample.nextWeapon=sample.previousWeapon=sample.interact=false;
-                    sample.exitVehicle=sample.handbrake=sample.horn=sample.fireActive=false;sample.fire=sample.accelerate=0;
+                    sample.exitVehicle=sample.fireActive=false;
+                    sample.fire=0;
+                    if(!framePhoneControls)
+                    {
+                        sample.handbrake=sample.horn=false;
+                        sample.accelerate=0;
+                    }
                 }
                 for(unsigned hand=0;hand<2;++hand)sample.select[hand]=getBool(Action::Select,nullptr,handPaths[hand]);
                 for(unsigned hand=0;hand<2;++hand)
@@ -898,7 +914,8 @@ namespace
             pointer.waypoint=api.getBoolean(session,&get,&value)==XR_SUCCESS && value.isActive && value.currentState;
         }
         const unsigned hand=input.poseValid[1] ? 1:0;
-        if(menu && panelActive && panelAnchored && sessionState==XR_SESSION_STATE_FOCUSED && input.poseValid[hand])
+        if((menu || IsInGameBrowserVisible()) && panelActive && panelAnchored &&
+            sessionState==XR_SESSION_STATE_FOCUSED && input.poseValid[hand])
         {
             pointer.active=true;
             const auto aim=VRMath::Pose(input.position[hand],input.orientation[hand]);
@@ -928,10 +945,12 @@ namespace
         if (!Check("xrEnumerateInstanceExtensionProperties(list)",
             xrEnumerateInstanceExtensionProperties(nullptr, count, &count, extensions.data()))) return false;
         bool hasD3D11 = false, hasRefreshRate=false;
+        frameControllerExtension=false;
         for (const auto& item : extensions)
         {
             hasD3D11 |= std::strcmp(item.extensionName, vulkanEnabled ? XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME : XR_KHR_D3D11_ENABLE_EXTENSION_NAME) == 0;
             hasRefreshRate |= std::strcmp(item.extensionName, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME) == 0;
+            frameControllerExtension |= std::strcmp(item.extensionName, VRControllerBindings::FrameExtension) == 0;
         }
         if (!hasD3D11)
         {lastFailure=vulkanEnabled ? "Selected runtime lacks XR_KHR_vulkan_enable2":"Selected runtime lacks XR_KHR_D3D11_enable";Log(lastFailure.c_str());return false;}
@@ -942,9 +961,11 @@ namespace
         strcpy_s(create.applicationInfo.engineName, "FusionFix");
         create.applicationInfo.engineVersion = 1;
         create.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
-        const char* names[] = {vulkanEnabled ? XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME : XR_KHR_D3D11_ENABLE_EXTENSION_NAME,XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME};
-        create.enabledExtensionCount = hasRefreshRate ? 2 : 1;
-        create.enabledExtensionNames = names;
+        const char* names[3]{vulkanEnabled ? XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME : XR_KHR_D3D11_ENABLE_EXTENSION_NAME};
+        create.enabledExtensionCount=1;
+        if(hasRefreshRate)names[create.enabledExtensionCount++]=XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME;
+        if(frameControllerExtension)names[create.enabledExtensionCount++]=VRControllerBindings::FrameExtension;
+        create.enabledExtensionNames=names;
         if (!Check("xrCreateInstance", xrCreateInstance(&create, &instance))) return false;
         if(hasRefreshRate)
             xrGetInstanceProcAddr(instance,"xrGetDisplayRefreshRateFB",

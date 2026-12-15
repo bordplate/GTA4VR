@@ -1830,7 +1830,7 @@ bool VRCamera::Generate(const rage::grcViewport& base, const OpenXRVR::EyeView (
         const auto turnConfig=VRConfig::Read();
         const bool turnAllowed=useFirstPerson && !animated && !ragdoll && !exiting &&
             OpenXRVR::HasFocusedViews() && OpenXRVR::GetControllerInput(turnInput) && turnInput.turnActive &&
-            !turnInput.phoneActive && !turnInput.scriptMenuActive && !turnInput.handCalibration &&
+            !turnInput.scriptMenuActive && !turnInput.handCalibration &&
             !(CMenuManager::m_MenuActive && *CMenuManager::m_MenuActive);
         const float turnDegrees=turning.Sample(turnConfig.turningMode,turnInput.turn[0],turnInput.turn[1],
             turnAllowed,turnInput.sampledAt,turnConfig.Get(VRConfig::Number::TurnAngle),turnConfig.Get(VRConfig::Number::TurnSpeed));

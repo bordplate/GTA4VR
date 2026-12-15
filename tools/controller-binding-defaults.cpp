@@ -31,7 +31,7 @@ int main(int argc,char** argv) try {
     }
     if(actions.empty())throw std::runtime_error("No actions found");
     size_t checked=0;
-    for(const auto profile:{Profile::Vive,Profile::Touch,Profile::Index,Profile::Motion}) {
+    for(const auto profile:{Profile::Vive,Profile::Touch,Profile::Index,Profile::Motion,Profile::Frame}) {
         const auto path=std::filesystem::path("data/plugins/VRBindings")/FileName(profile);
         auto config=VRBindingConfig::File::Load(path);
         std::ofstream out;
@@ -65,6 +65,6 @@ int main(int argc,char** argv) try {
         }
         if(!write) {config.CheckUnused();if(!config.errors.empty())throw std::runtime_error(path.string()+": "+config.errors[0]);}
     }
-    std::cout<<(write ? "Exported":"Verified")<<" four profile INIs; "<<actions.size()<<" actions, "<<checked<<" unchanged default entries\n";
+    std::cout<<(write ? "Exported":"Verified")<<" five profile INIs; "<<actions.size()<<" actions, "<<checked<<" unchanged default entries\n";
     return 0;
 } catch(const std::exception& error) {std::cerr<<error.what()<<'\n';return 1;}

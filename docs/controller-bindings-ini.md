@@ -1,22 +1,50 @@
 # Controller bindings in INI files
 
-Tracked in [#38](https://github.com/bordplate/GTA4VR/issues/38).
+Tracked in [#38](https://github.com/bordplate/GTA4VR/issues/38) and [#65](https://github.com/bordplate/GTA4VR/issues/65).
 
 Use these files to change the mod's suggested OpenXR bindings, including on
-VDXR. The shipped values match the existing defaults; installing them does
-not change controls. They are next to the ASI in **`plugins/VRBindings/`**:
+VDXR. The shipped INIs list the built-in defaults. Find them next to the ASI in **`plugins/VRBindings/`**.
 
 | File | OpenXR controller profile |
 | --- | --- |
 | `touch.ini` | Quest / Oculus Touch |
 | `vive.ini` | HTC Vive Wands |
 | `index.ini` | Valve Index controllers |
+| `frame.ini` | Valve Steam Frame controllers |
 | `motion.ini` | Microsoft / Windows Mixed Reality motion controllers |
 
 Choose the controller profile, not the runtime. Quest users normally edit
 `touch.ini` whether using VDXR or SteamVR. The active profile is selected by
-OpenXR. This does not add new device profiles or claim hardware testing for
-all four families.
+OpenXR. Steam Frame requires a runtime that advertises
+`XR_VALVE_frame_controller_interaction` to use `frame.ini`.
+
+## Steam Frame controls
+
+| Input | On foot | Driving | Phone or menus |
+| --- | --- | --- | --- |
+| Left stick | Move | Steer | |
+| Left stick click | Sprint | Horn | |
+| Right stick | Turn view | Turn view | |
+| D-pad left / right | Previous / next weapon | Previous / next drive-by weapon | Navigate left / right |
+| D-pad up | Open phone | Open phone | Navigate up / phone keypad |
+| D-pad down | Context interaction | Context interaction | Navigate down |
+| Right trigger | Fire | Accelerate | Point and select / drag in pause menus |
+| Left trigger | | Brake / reverse, including while armed | Point and select / drag in pause menus |
+| Left bumper | | Fire left-hand weapon | |
+| Right bumper | | Handbrake | |
+| A | Confirm | Confirm | Confirm |
+| B | | Next radio station | Back |
+| X | Jump | Previous radio station | |
+| Y | Enter vehicle | Exit vehicle | |
+| Menu | Pause / skip cutscene | Pause / skip cutscene | Close pause menu |
+| View | | | Set / remove waypoint at the map pointer |
+
+The default Frame phone layout uses the D-pad and A/B, so you can keep
+walking or use the sticks, accelerator, brake, handbrake and horn in a car
+while the phone is open.
+
+Grip controls still handle physical interactions such as grabbing objects,
+reloading, holding the steering wheel and tuning the radio by hand.
 
 ## Editing
 
